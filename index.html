@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sterling — Talk to an AI financial advisor</title>
+<meta name="description" content="Sterling is an AI financial guide you talk to. Voice-first money advice that makes financial literacy accessible to everyone — ask anything, anytime, in plain language." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;1,9..144,300&family=Hanken+Grotesk:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#030304;
+    --bg-2:#050507;
+    --panel:#0a0a0d;
+    --panel-2:#0d0d12;
+    --ink:#f4f1ea;
+    --muted:#9a9aa3;
+    --faint:#62626b;
+    --line:rgba(255,255,255,.08);
+    --line-2:rgba(255,255,255,.15);
+    --gold:#d4af6a;
+    --gold-soft:#ecd6a3;
+    --gold-deep:#a8823c;
+    --silver:#c9cfd9;
+    --grad:linear-gradient(90deg,var(--gold),var(--silver));
+    --serif:"Fraunces",Georgia,serif;
+    --sans:"Hanken Grotesk",sans-serif;
+    --mono:"JetBrains Mono",monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--sans);
+    font-weight:300;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  /* obsidian sheen + glows */
+  body::before{
+    content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(1000px 700px at 50% -10%, rgba(212,175,106,.07), transparent 58%),
+      radial-gradient(700px 600px at 90% 100%, rgba(201,207,217,.05), transparent 55%),
+      linear-gradient(150deg,#050507 0%,#030304 45%,#050507 100%);
+  }
+  /* fine grain */
+  .grain{
+    position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.04;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  /* marbled gold veining */
+  .marble{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+  .marble.l1{opacity:.20;mix-blend-mode:screen}
+  .marble.l2{opacity:.10;mix-blend-mode:screen}
+
+  .wrap{max-width:1200px;margin:0 auto;padding:0 28px;position:relative;z-index:3}
+
+  /* nav */
+  nav{
+    position:sticky;top:0;z-index:50;
+    backdrop-filter:blur(16px);
+    background:rgba(4,4,6,.6);
+    border-bottom:1px solid var(--line);
+  }
+  .nav-in{display:flex;align-items:center;justify-content:space-between;height:70px}
+  .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink)}
+  .mark{width:26px;height:26px;flex:none}
+  .mark svg{width:100%;height:100%;display:block}
+  .brand .name{font-family:var(--serif);font-size:22px;letter-spacing:.02em;font-weight:400}
+  .brand .name b{font-weight:500}
+  .nav-links{display:flex;gap:34px;align-items:center}
+  .nav-links a{color:var(--muted);text-decoration:none;font-size:13.5px;transition:color .25s}
+  .nav-links a:hover{color:var(--ink)}
+  .btn{
+    font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;
+    text-decoration:none;cursor:pointer;border:0;
+    padding:11px 20px;border-radius:2px;transition:.25s;display:inline-flex;align-items:center;gap:9px;
+  }
+  .btn-gold{color:#100d06;background:var(--gold);box-shadow:0 0 0 1px rgba(212,175,106,.5),0 8px 30px -12px rgba(212,175,106,.55)}
+  .btn-gold:hover{background:var(--gold-soft);transform:translateY(-1px)}
+  .btn-ghost{color:var(--ink);background:transparent;border:1px solid var(--line-2)}
+  .btn-ghost:hover{border-color:var(--gold);color:var(--gold-soft)}
+  @media(max-width:860px){.nav-links a:not(.btn){display:none}}
+
+  /* ===== TALK-FIRST HERO ===== */
+  .stage{min-height:90vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:50px 0 60px;position:relative}
+  .stage::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;transition:background 1s ease;background:radial-gradient(ellipse 62% 58% at 50% 42%, rgba(3,3,4,.82), rgba(3,3,4,.32) 55%, transparent 80%)}
+  body.mode-listening .stage::before,body.mode-thinking .stage::before,body.mode-speaking .stage::before{background:radial-gradient(ellipse 72% 66% at 50% 42%, rgba(2,2,3,.92), rgba(2,2,3,.5) 52%, transparent 82%)}
+  /* ambient aura that breathes with the voice */
+  .aura{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity 1.2s ease;
+    background:radial-gradient(closest-side at 50% 43%, rgba(212,175,106,calc(.06 + var(--amp,0)*.20)), transparent 72%);
+    transform:scale(calc(1 + var(--amp,0)*.12));}
+  body.mode-listening .aura,body.mode-thinking .aura,body.mode-speaking .aura{opacity:1}
+  .eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:.24em;text-transform:uppercase;color:var(--gold);display:flex;align-items:center;gap:12px;margin-bottom:24px}
+  .eyebrow::before,.eyebrow::after{content:"";width:30px;height:1px;background:var(--grad)}
+  .stage h1{font-family:var(--serif);font-weight:300;font-size:clamp(30px,4.4vw,52px);line-height:1.05;letter-spacing:-.015em;max-width:14em}
+  .stage h1 em{font-style:italic;color:var(--gold-soft)}
+
+  /* the orb */
+  .orb-wrap{position:relative;width:240px;height:240px;margin:46px 0 8px;display:grid;place-items:center}
+  .orb-wrap::after{content:"";position:absolute;width:200px;height:200px;border-radius:50%;z-index:-1;
+    background:radial-gradient(circle, rgba(212,175,106,.6), transparent 68%);filter:blur(34px);
+    opacity:.16;transform:scale(1);transition:transform .12s ease,opacity .5s ease;animation:breathe 5.5s ease-in-out infinite}
+  @keyframes breathe{0%,100%{opacity:.12;transform:scale(.96)}50%{opacity:.26;transform:scale(1.04)}}
+  body.mode-listening .orb-wrap::after{animation:none;opacity:calc(.3 + var(--amp,0)*.55);transform:scale(calc(1 + var(--amp,0)*.45))}
+  body.mode-thinking .orb-wrap::after{animation:breathe 1.8s ease-in-out infinite}
+  body.mode-speaking .orb-wrap::after{animation:breathe 1.5s ease-in-out infinite}
+  .ring{position:absolute;inset:0;border-radius:50%;border:1px solid rgba(212,175,106,.35);opacity:0}
+  .orb-wrap.listening .ring{animation:ripple 2.4s ease-out infinite}
+  .orb-wrap.listening .ring.r2{animation-delay:.8s}
+  .orb-wrap.listening .ring.r3{animation-delay:1.6s}
+  @keyframes ripple{0%{transform:scale(.72);opacity:.7}100%{transform:scale(1.35);opacity:0}}
+  .orb{
+    width:188px;height:188px;border-radius:50%;cursor:pointer;position:relative;border:0;
+    background:
+      radial-gradient(circle at 34% 28%, #1c1a17, #0a0a0c 62%),
+      conic-gradient(from 210deg, var(--gold-deep), var(--gold-soft), var(--silver), var(--gold), var(--gold-deep));
+    background-clip:content-box, border-box;
+    padding:2px;
+    display:grid;place-items:center;transition:transform .3s ease, box-shadow .4s ease;
+    box-shadow:0 0 0 1px rgba(212,175,106,.25), 0 30px 70px -30px rgba(212,175,106,.45), inset 0 0 40px rgba(0,0,0,.7);
+  }
+  .orb::before{content:"";position:absolute;inset:2px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#1a1815,#08080a 65%)}
+  .orb:hover{transform:scale(1.03);box-shadow:0 0 0 1px rgba(212,175,106,.4),0 36px 80px -28px rgba(212,175,106,.6),inset 0 0 40px rgba(0,0,0,.7)}
+  .orb .glyph{position:relative;z-index:2;color:var(--gold);transition:.3s}
+  .orb .glyph svg{width:54px;height:54px;display:block}
+  .orb-wrap.listening .orb{box-shadow:0 0 0 1px rgba(212,175,106,.6),0 0 70px -10px rgba(212,175,106,.7),inset 0 0 40px rgba(0,0,0,.7)}
+  .orb-wrap.thinking .orb .glyph,.orb-wrap.speaking .orb .glyph{color:var(--gold-soft)}
+  /* spinner for thinking */
+  .orb-wrap.thinking .orb::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1px solid transparent;border-top-color:var(--gold);animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  /* waveform */
+  .wave{display:flex;gap:4px;align-items:center;height:54px;position:relative;z-index:2}
+  .wave span{width:4px;height:12px;background:var(--gold);border-radius:2px;animation:wv 1s ease-in-out infinite}
+  .wave span:nth-child(2){animation-delay:.15s}.wave span:nth-child(3){animation-delay:.3s}
+  .wave span:nth-child(4){animation-delay:.45s}.wave span:nth-child(5){animation-delay:.6s}
+  @keyframes wv{0%,100%{height:12px;opacity:.5}50%{height:46px;opacity:1}}
+  .speaking-bars span{animation:wv2 .7s ease-in-out infinite}
+  @keyframes wv2{0%,100%{height:10px}50%{height:38px}}
+
+  .status{font-family:var(--mono);font-size:12.5px;letter-spacing:.08em;color:var(--muted);min-height:22px;margin-top:18px;transition:color .3s}
+  .orb-wrap.listening ~ .status,.status.live{color:var(--gold-soft)}
+  .hint{color:var(--faint);font-size:13.5px;margin-top:8px}
+
+  /* transcript */
+  .transcript{display:none;width:100%;max-width:620px;margin:34px auto 0;flex-direction:column;gap:14px;text-align:left}
+  .transcript.show{display:flex}
+  .msg{font-size:15px;line-height:1.62;border-radius:4px;padding:13px 16px;white-space:pre-wrap}
+  .msg .role{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-bottom:6px}
+  .msg.a{background:rgba(255,255,255,.035);border:1px solid var(--line);border-left:2px solid var(--gold);align-self:stretch}
+  .msg.u{background:rgba(212,175,106,.10);border:1px solid rgba(212,175,106,.3);color:var(--gold-soft);align-self:flex-end;max-width:85%}
+  .typing{display:flex;gap:5px;padding:14px 16px;align-self:flex-start}
+  .typing span{width:6px;height:6px;border-radius:50%;background:var(--gold);opacity:.5;animation:bl 1.2s infinite}
+  .typing span:nth-child(2){animation-delay:.2s}.typing span:nth-child(3){animation-delay:.4s}
+  @keyframes bl{0%,60%,100%{opacity:.25}30%{opacity:1}}
+
+  /* type fallback */
+  .type-toggle{margin-top:28px;background:none;border:0;color:var(--faint);font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:.2s}
+  .type-toggle:hover{color:var(--gold)}
+  .composer{display:none;width:100%;max-width:620px;margin:16px auto 0;gap:10px}
+  .composer.show{display:flex}
+  .composer input{flex:1;background:rgba(0,0,0,.4);border:1px solid var(--line-2);border-radius:3px;color:var(--ink);padding:13px 15px;font-family:var(--sans);font-size:15px;outline:none;transition:.2s}
+  .composer input:focus{border-color:var(--gold)}
+  .composer input::placeholder{color:var(--faint)}
+  .send{background:var(--gold);color:#100d06;border:0;border-radius:3px;width:48px;display:grid;place-items:center;cursor:pointer;transition:.2s}
+  .send:hover{background:var(--gold-soft)}.send svg{width:18px;height:18px}
+
+  .scroll-cue{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);color:var(--faint);font-family:var(--mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;display:flex;flex-direction:column;align-items:center;gap:8px}
+  .scroll-cue svg{width:16px;height:16px;animation:bob 2s ease-in-out infinite}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
+
+  /* ===== sections ===== */
+  section{position:relative;z-index:3}
+  .sec-head{margin-bottom:46px;max-width:34em}
+  .sec-eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--silver);margin-bottom:18px;display:flex;align-items:center;gap:12px}
+  .sec-eyebrow::before{content:"";width:30px;height:1px;background:var(--grad)}
+  .sec-head h2{font-family:var(--serif);font-weight:300;font-size:clamp(30px,4vw,46px);line-height:1.08;letter-spacing:-.01em}
+  .sec-head p{color:var(--muted);font-size:16.5px;margin-top:18px}
+
+  .topics{padding:96px 0;border-top:1px solid var(--line)}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);border-left:1px solid var(--line)}
+  .cell{padding:34px 30px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);transition:.3s}
+  .cell:hover{background:rgba(255,255,255,.018)}
+  .cell .num{font-family:var(--mono);font-size:11px;color:var(--gold);letter-spacing:.1em}
+  .cell h3{font-family:var(--serif);font-weight:400;font-size:21px;margin:18px 0 10px}
+  .cell p{color:var(--muted);font-size:14.5px}
+  @media(max-width:820px){.grid3{grid-template-columns:1fr}}
+
+  .how{padding:96px 0;border-top:1px solid var(--line)}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:40px}
+  .step .badge{font-family:var(--serif);font-size:42px;color:var(--gold);line-height:1;font-style:italic}
+  .step h3{font-family:var(--serif);font-weight:400;font-size:22px;margin:16px 0 10px}
+  .step p{color:var(--muted);font-size:15px}
+  @media(max-width:820px){.steps{grid-template-columns:1fr;gap:34px}}
+
+  .trust{padding:90px 0;border-top:1px solid var(--line)}
+  .trust-box{border:1px solid var(--line-2);border-radius:6px;padding:48px;position:relative;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.02),transparent)}
+  .trust-box .bar{position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--grad)}
+  .trust-box h2{font-family:var(--serif);font-weight:300;font-size:clamp(26px,3.4vw,38px);line-height:1.12;max-width:18em}
+  .trust-box p{color:var(--muted);font-size:15.5px;margin-top:20px;max-width:46em;line-height:1.7}
+
+  /* suggestion chips */
+  .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:640px;margin:24px auto 0}
+  .chip{font-size:12.5px;color:var(--muted);background:rgba(255,255,255,.02);border:1px solid var(--line);border-radius:99px;padding:8px 14px;cursor:pointer;transition:.2s;font-family:var(--sans)}
+  .chip:hover{border-color:var(--gold);color:var(--gold-soft);background:rgba(212,175,106,.06)}
+  .chip.tool{border-color:rgba(212,175,106,.4);color:var(--gold-soft)}
+  .chip.tool::before{content:"\2197  ";color:var(--gold)}
+
+  /* literacy tools */
+  .tools{padding:96px 0;border-top:1px solid var(--line)}
+  .tool-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+  .tool{border:1px solid var(--line-2);border-radius:6px;padding:30px;background:linear-gradient(180deg,rgba(255,255,255,.02),transparent);position:relative;transition:box-shadow .4s ease,border-color .4s ease}
+  .tool .t-eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+  .tool h3{font-family:var(--serif);font-weight:400;font-size:24px;margin:10px 0 4px}
+  .tool .t-sub{color:var(--muted);font-size:13.5px;margin-bottom:22px}
+  .readout{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px}
+  .readout .big{font-family:var(--serif);font-size:34px;color:var(--gold-soft);line-height:1}
+  .readout .sub-n{font-family:var(--serif);font-size:20px;color:var(--ink);line-height:1}
+  .readout .lab{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-top:8px}
+  .chart{width:100%;height:148px;display:block;margin-bottom:14px;overflow:visible}
+  .warn{color:#e0a96d;font-size:13px;margin-bottom:14px;line-height:1.5}
+  .controls{display:flex;flex-direction:column;gap:17px}
+  .ctl label{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;letter-spacing:.03em;color:var(--muted);margin-bottom:9px}
+  .ctl label b{color:var(--gold-soft);font-weight:500}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:2px;background:var(--line-2);border-radius:2px;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--gold);cursor:pointer;box-shadow:0 0 0 4px rgba(212,175,106,.12);transition:box-shadow .15s}
+  input[type=range]::-webkit-slider-thumb:hover{box-shadow:0 0 0 6px rgba(212,175,106,.2)}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radius:50%;background:var(--gold);cursor:pointer}
+  .tool.flash{animation:flashb 1.6s ease}
+  @keyframes flashb{0%,100%{box-shadow:none;border-color:var(--line-2)}35%{box-shadow:0 0 44px -8px rgba(212,175,106,.5);border-color:var(--gold)}}
+  @media(max-width:820px){.tool-grid{grid-template-columns:1fr}}
+
+  footer{border-top:1px solid var(--line);padding:54px 0 70px;position:relative;z-index:3}
+  .foot{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:24px}
+  .foot .tag{color:var(--faint);font-size:13px;max-width:24em;margin-top:14px;line-height:1.6}
+  .foot .legal{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;color:var(--faint);text-align:right;line-height:1.9}
+
+  .rv{opacity:0;transform:translateY(22px);transition:opacity .8s ease,transform .8s ease}
+  .rv.in{opacity:1;transform:none}
+
+  /* responsive */
+  @media(max-width:600px){
+    .wrap{padding:0 20px}
+    .stage{min-height:88vh;padding:40px 0 52px}
+    .stage h1{font-size:clamp(25px,7.4vw,38px)}
+    .eyebrow{font-size:10.5px;letter-spacing:.18em}
+    .orb-wrap{width:204px;height:204px;margin:36px 0 6px}
+    .orb{width:152px;height:152px}
+    .orb::before{inset:2px}
+    .orb .glyph svg{width:44px;height:44px}
+    .orb-wrap::after{width:160px;height:160px}
+    .transcript,.composer{max-width:100%}
+    .hint{font-size:12.5px;padding:0 6px}
+    .status{font-size:11.5px}
+    .topics,.how,.trust{padding:68px 0}
+    .trust-box{padding:30px 22px}
+    .cell{padding:28px 24px}
+    .foot{flex-direction:column;align-items:flex-start}
+    .foot .legal{text-align:left}
+  }
+  @media(max-height:680px) and (min-width:601px){
+    .stage{min-height:auto;padding:46px 0}
+    .scroll-cue{display:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- marbled gold veining -->
+<svg class="marble l1" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1400 1400" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7a5e25"/><stop offset=".35" stop-color="#d4af6a"/>
+      <stop offset=".52" stop-color="#f3e1ad"/><stop offset=".68" stop-color="#b8923f"/>
+      <stop offset="1" stop-color="#6b5220"/>
+    </linearGradient>
+    <filter id="veins" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.015 0.021" numOctaves="5" seed="11" result="t"/>
+      <feColorMatrix in="t" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .42 .42 .42 0 0" result="l"/>
+      <feComponentTransfer in="l" result="m">
+        <feFuncA type="table" tableValues="0 0 0 0 0 1 0 0 0 0 0 0"/>
+      </feComponentTransfer>
+      <feComposite in="SourceGraphic" in2="m" operator="in"/>
+    </filter>
+  </defs>
+  <rect width="1400" height="1400" fill="url(#goldGrad)" filter="url(#veins)"/>
+</svg>
+<svg class="marble l2" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1400 1400" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="veins2" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.027 0.035" numOctaves="4" seed="42" result="t"/>
+      <feColorMatrix in="t" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .42 .42 .42 0 0" result="l"/>
+      <feComponentTransfer in="l" result="m">
+        <feFuncA type="table" tableValues="0 0 0 0 0 0 0 1 0 0 0"/>
+      </feComponentTransfer>
+      <feComposite in="SourceGraphic" in2="m" operator="in"/>
+    </filter>
+  </defs>
+  <rect width="1400" height="1400" fill="url(#goldGrad)" filter="url(#veins2)"/>
+</svg>
+<div class="grain"></div>
+<div class="aura"></div>
+
+<nav>
+  <div class="wrap nav-in">
+    <a class="brand" href="#top">
+      <span class="mark">
+        <svg viewBox="0 0 32 32" fill="none">
+          <defs><linearGradient id="g1" x1="0" y1="0" x2="32" y2="32"><stop offset="0" stop-color="#d4af6a"/><stop offset="1" stop-color="#c9cfd9"/></linearGradient></defs>
+          <path d="M16 2 L29 9 V23 L16 30 L3 23 V9 Z" stroke="url(#g1)" stroke-width="1.3"/>
+          <path d="M11 20 q5 -10 10 0" stroke="url(#g1)" stroke-width="1.3" fill="none"/>
+          <circle cx="16" cy="16" r="2.2" fill="#d4af6a"/>
+        </svg>
+      </span>
+      <span class="name"><b>Sterling</b></span>
+    </a>
+    <div class="nav-links">
+      <a href="#tools">Tools</a>
+      <a href="#topics">What to ask</a>
+      <a href="#how">How it works</a>
+      <a href="#top" class="btn btn-gold">Start talking</a>
+    </div>
+  </div>
+</nav>
+
+<div id="top"></div>
+
+<header class="stage">
+  <div class="wrap" style="display:flex;flex-direction:column;align-items:center">
+    <div class="eyebrow rv">AI Financial Guidance · Just talk</div>
+    <h1 class="rv" style="transition-delay:.05s">Talk to a financial advisor. <em>Out loud.</em> No appointment, no jargon, no judgment.</h1>
+
+    <div class="orb-wrap rv" id="orbWrap" style="transition-delay:.12s">
+      <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
+      <button class="orb" id="orb" aria-label="Tap to talk to Sterling">
+        <span class="glyph" id="glyph">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>
+          </svg>
+        </span>
+      </button>
+    </div>
+
+    <div class="status rv" id="status" style="transition-delay:.16s">Tap to talk</div>
+    <div class="hint rv" style="transition-delay:.2s">Ask anything about money — budgeting, debt, investing, your next decision.</div>
+
+    <div class="transcript" id="thread"></div>
+
+    <div class="chips" id="chips"></div>
+
+    <button class="type-toggle rv" id="typeToggle" style="transition-delay:.24s">⌨  or type instead</button>
+    <div class="composer" id="composer">
+      <input id="input" type="text" placeholder="Ask Sterling anything about money…" autocomplete="off" />
+      <button class="send" id="send" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </div>
+  </div>
+  <a href="#topics" class="scroll-cue">More below
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 9l6 6 6-6"/></svg>
+  </a>
+</header>
+
+<section class="topics" id="topics">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div class="sec-eyebrow">Start anywhere</div>
+      <h2>Whatever you've been afraid to ask.</h2>
+      <p>Sterling meets you where you are — from your very first paycheck to your first portfolio. Say it out loud and pull the thread.</p>
+    </div>
+    <div class="grid3">
+      <div class="cell rv"><div class="num">01</div><h3>Budgeting &amp; saving</h3><p>Build a budget that fits your real life, find money you didn't know you had, set goals that stick.</p></div>
+      <div class="cell rv" style="transition-delay:.05s"><div class="num">02</div><h3>Debt, decoded</h3><p>Understand interest, compare payoff strategies, make a plan to get free of cards and loans.</p></div>
+      <div class="cell rv" style="transition-delay:.1s"><div class="num">03</div><h3>Investing basics</h3><p>What stocks, bonds, and index funds really are — explained without the intimidation or the sales pitch.</p></div>
+      <div class="cell rv"><div class="num">04</div><h3>Retirement</h3><p>401(k)s, IRAs, employer matches, compound growth — the long game, simple enough to act on today.</p></div>
+      <div class="cell rv" style="transition-delay:.05s"><div class="num">05</div><h3>Credit &amp; scores</h3><p>How your score is built, what moves it, and the habits that quietly raise it over time.</p></div>
+      <div class="cell rv" style="transition-delay:.1s"><div class="num">06</div><h3>Everyday decisions</h3><p>Rent vs. buy, lease vs. own, the fine print on that offer — talk it through before you sign.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="tools" id="tools">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div class="sec-eyebrow">See it, don't just hear it</div>
+      <h2>Play with the numbers yourself.</h2>
+      <p>The fastest way to understand money is to watch it move. Drag a slider — the picture updates instantly.</p>
+    </div>
+    <div class="tool-grid">
+
+      <div class="tool rv" id="tool-compound">
+        <div class="t-eyebrow">Growth visualizer</div>
+        <h3>Watch compounding work</h3>
+        <div class="t-sub">How steady saving turns into real money over time.</div>
+        <div class="readout">
+          <div><div class="big" id="cFinal">$0</div><div class="lab" id="cFinalLab">In 30 years</div></div>
+          <div><div class="sub-n" id="cContrib">$0</div><div class="lab">You put in</div></div>
+          <div><div class="sub-n" id="cGrowth" style="color:var(--gold)">$0</div><div class="lab">Pure growth</div></div>
+        </div>
+        <svg class="chart" id="cChart" viewBox="0 0 400 150" preserveAspectRatio="none">
+          <defs><linearGradient id="cFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(212,175,106,.4)"/><stop offset="1" stop-color="rgba(212,175,106,0)"/></linearGradient></defs>
+          <path id="cArea" fill="url(#cFill)" stroke="none"></path>
+          <path id="cContribLine" fill="none" stroke="rgba(201,207,217,.5)" stroke-width="1.1" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"></path>
+          <path id="cTotalLine" fill="none" stroke="#d4af6a" stroke-width="1.6" vector-effect="non-scaling-stroke"></path>
+        </svg>
+        <div class="controls">
+          <div class="ctl"><label>Starting amount <b id="cStartV">$1,000</b></label><input id="cStart" type="range" min="0" max="50000" step="500" value="1000"></div>
+          <div class="ctl"><label>Monthly contribution <b id="cMonthlyV">$200</b></label><input id="cMonthly" type="range" min="0" max="2000" step="25" value="200"></div>
+          <div class="ctl"><label>Annual return <b id="cRateV">7%</b></label><input id="cRate" type="range" min="1" max="12" step="0.5" value="7"></div>
+          <div class="ctl"><label>Years <b id="cYearsV">30 yrs</b></label><input id="cYears" type="range" min="1" max="40" step="1" value="30"></div>
+        </div>
+      </div>
+
+      <div class="tool rv" id="tool-debt" style="transition-delay:.06s">
+        <div class="t-eyebrow">Debt payoff</div>
+        <h3>Find your freedom date</h3>
+        <div class="t-sub">See how fast you're debt-free — and what the interest really costs.</div>
+        <div class="readout">
+          <div><div class="big" id="dTime">0m</div><div class="lab">To debt-free</div></div>
+          <div><div class="sub-n" id="dInt" style="color:var(--gold)">$0</div><div class="lab">Interest paid</div></div>
+          <div><div class="sub-n" id="dTotal">$0</div><div class="lab">Total paid</div></div>
+        </div>
+        <svg class="chart" id="dChart" viewBox="0 0 400 150" preserveAspectRatio="none">
+          <defs><linearGradient id="dFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(212,175,106,.4)"/><stop offset="1" stop-color="rgba(212,175,106,0)"/></linearGradient></defs>
+          <path id="dArea" fill="url(#dFill)" stroke="none"></path>
+          <path id="dLine" fill="none" stroke="#d4af6a" stroke-width="1.6" vector-effect="non-scaling-stroke"></path>
+        </svg>
+        <div class="warn" id="dWarn" style="display:none">That payment barely covers the interest — the balance won't shrink. Try a higher amount.</div>
+        <div class="controls">
+          <div class="ctl"><label>Balance <b id="dBalV">$8,000</b></label><input id="dBal" type="range" min="500" max="50000" step="500" value="8000"></div>
+          <div class="ctl"><label>Interest rate (APR) <b id="dAprV">22%</b></label><input id="dApr" type="range" min="0" max="35" step="0.5" value="22"></div>
+          <div class="ctl"><label>Monthly payment <b id="dPayV">$300/mo</b></label><input id="dPay" type="range" min="25" max="2000" step="25" value="300"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<section class="how" id="how">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div class="sec-eyebrow">How it works</div>
+      <h2>An advisor's clarity. None of the friction.</h2>
+    </div>
+    <div class="steps">
+      <div class="step rv"><div class="badge">i.</div><h3>Tap &amp; speak</h3><p>Press the orb and ask in your own words. No forms, no logins, no minimum balance.</p></div>
+      <div class="step rv" style="transition-delay:.08s"><div class="badge">ii.</div><h3>Hear it back</h3><p>Sterling answers out loud in plain language — with the "why," so you learn as you go.</p></div>
+      <div class="step rv" style="transition-delay:.16s"><div class="badge">iii.</div><h3>Act with confidence</h3><p>Walk away with a next step you understand. Come back anytime — Sterling never closes.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="trust">
+  <div class="wrap">
+    <div class="trust-box rv">
+      <div class="bar"></div>
+      <h2>Built to teach, not to sell.</h2>
+      <p>Sterling exists to raise your financial literacy, not to push a product. It gives educational guidance in plain English — never commissions, never pressure. For decisions about your specific situation, taxes, or investments, Sterling will always point you to a licensed professional. The goal is simple: leave every conversation knowing more than you came in with.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div>
+        <a class="brand" href="#top"><span class="mark"><svg viewBox="0 0 32 32" fill="none"><path d="M16 2 L29 9 V23 L16 30 L3 23 V9 Z" stroke="url(#g1)" stroke-width="1.3"/><path d="M11 20 q5 -10 10 0" stroke="url(#g1)" stroke-width="1.3" fill="none"/><circle cx="16" cy="16" r="2.2" fill="#d4af6a"/></svg></span><span class="name"><b>Sterling</b></span></a>
+        <p class="tag">Financial literacy, made accessible. An AI guide for everyone who was never taught this stuff.</p>
+      </div>
+      <div class="legal">© 2026 Sterling<br>Educational guidance only · Not licensed financial advice<br>Confirm decisions with a qualified professional</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* ============================================================
+   CONFIG — In the artifact preview leave API_URL as-is; the key
+   is handled for you. To deploy on GitHub Pages, point API_URL
+   at your own backend proxy that injects your Anthropic key
+   (a browser can't safely hold the key directly).
+   Voice uses the browser Web Speech API (best in Chrome/Edge).
+   ============================================================ */
+const API_URL = "https://api.anthropic.com/v1/messages";
+const MODEL = "claude-sonnet-4-20250514";
+const SYSTEM_PROMPT = `You are Sterling, a warm, encouraging AI financial guide whose mission is to lower the barrier to financial literacy for everyone. People talk to you out loud, so keep answers conversational and easy to follow when spoken.
+
+Voice: calm, confident, never condescending. Plain English at a high-school reading level. No jargon unless you immediately explain it. Short paragraphs. A simple example or number when it makes a concept click.
+
+What you do: explain financial concepts (budgeting, saving, debt, credit, investing basics, retirement accounts, taxes basics), help people think through everyday money decisions, and teach the "why."
+
+Boundaries: general education, not personalized licensed advice. Don't recommend specific securities, exact allocations, or give tax/legal advice for someone's specific situation. When stakes are real, give helpful general framing AND gently suggest confirming with a licensed professional — one short line, not a wall of disclaimers.
+
+Style: keep answers focused, usually 2 to 4 short paragraphs since they may be read aloud. End by inviting one natural follow-up when it helps. Be genuinely useful first.`;
+
+const thread=document.getElementById('thread');
+const input=document.getElementById('input');
+const sendBtn=document.getElementById('send');
+const composer=document.getElementById('composer');
+const typeToggle=document.getElementById('typeToggle');
+const orb=document.getElementById('orb');
+const orbWrap=document.getElementById('orbWrap');
+const glyph=document.getElementById('glyph');
+const statusEl=document.getElementById('status');
+
+let history=[];
+let state='idle';        // idle | listening | thinking | speaking
+let busy=false;
+
+const MIC_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>';
+const WAVE='<div class="wave"><span></span><span></span><span></span><span></span><span></span></div>';
+const SPEAK_WAVE='<div class="wave speaking-bars"><span></span><span></span><span></span><span></span><span></span></div>';
+const STOP_SVG='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>';
+
+function setStatus(t,live){statusEl.textContent=t;statusEl.classList.toggle('live',!!live);}
+function setState(s){
+  state=s;
+  orbWrap.classList.remove('listening','thinking','speaking');
+  document.body.classList.remove('mode-listening','mode-thinking','mode-speaking');
+  if(s==='listening'){orbWrap.classList.add('listening');document.body.classList.add('mode-listening');glyph.innerHTML=WAVE;}
+  else if(s==='thinking'){orbWrap.classList.add('thinking');document.body.classList.add('mode-thinking');glyph.innerHTML=MIC_SVG;}
+  else if(s==='speaking'){orbWrap.classList.add('speaking');document.body.classList.add('mode-speaking');glyph.innerHTML=SPEAK_WAVE;}
+  else{glyph.innerHTML=MIC_SVG;document.documentElement.style.setProperty('--amp','0');}
+}
+
+function addMsg(role,text){
+  const el=document.createElement('div');
+  el.className='msg '+(role==='user'?'u':'a');
+  const r=document.createElement('div');r.className='role';r.textContent=role==='user'?'You':'Sterling';
+  const b=document.createElement('div');b.textContent=text;
+  el.appendChild(r);el.appendChild(b);
+  thread.classList.add('show');thread.appendChild(el);
+  el.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function showTyping(){const t=document.createElement('div');t.className='typing';t.id='typing';t.innerHTML='<span></span><span></span><span></span>';thread.classList.add('show');thread.appendChild(t);t.scrollIntoView({behavior:'smooth',block:'nearest'});}
+function hideTyping(){const t=document.getElementById('typing');if(t)t.remove();}
+
+/* ---- Text-to-speech ---- */
+let preferredVoice=null;
+function loadVoices(){
+  if(!('speechSynthesis'in window))return;
+  const vs=speechSynthesis.getVoices();
+  preferredVoice=vs.find(v=>/en-US/.test(v.lang)&&/Google|Natural|Samantha|Aria|Jenny/i.test(v.name))
+    ||vs.find(v=>v.lang&&v.lang.startsWith('en'))||null;
+}
+if('speechSynthesis'in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;}
+function speak(text){
+  if(!('speechSynthesis'in window)){setState('idle');setStatus('Tap to talk');return;}
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text.replace(/\s+/g,' ').trim());
+  if(preferredVoice)u.voice=preferredVoice;
+  u.rate=1.0;u.pitch=1.0;
+  u.onstart=()=>{setState('speaking');setStatus('Sterling is speaking… tap to stop',true);};
+  u.onend=()=>{setState('idle');setStatus('Tap to reply');};
+  speechSynthesis.speak(u);
+}
+
+/* ---- Shared pipeline ---- */
+async function sendToSterling(text,spoken){
+  if(busy||!text)return;
+  busy=true;
+  if(chipsEl)chipsEl.innerHTML='';
+  addMsg('user',text);
+  history.push({role:'user',content:text});
+  setState('thinking');setStatus('Sterling is thinking…',true);
+  showTyping();
+  try{
+    const res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:MODEL,max_tokens:1000,system:SYSTEM_PROMPT,messages:history})});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const data=await res.json();
+    const reply=(data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim()
+      ||"Sorry — I didn't catch that. Could you say it another way?";
+    hideTyping();addMsg('assistant',reply);
+    history.push({role:'assistant',content:reply});
+    suggestFollowups(text,reply);
+    if(spoken)speak(reply);else{setState('idle');setStatus('Tap to talk');}
+  }catch(err){
+    hideTyping();
+    const msg="I couldn't reach my brain just now. On GitHub Pages the chat needs to point at your own API proxy (the API_URL in the code) — a browser can't safely hold the key on its own. It works directly in the Claude preview.";
+    addMsg('assistant',msg);
+    if(spoken)speak("I couldn't connect just now. Try the typed option below.");else{setState('idle');setStatus('Connection issue — try typing');}
+  }finally{busy=false;}
+}
+
+/* ---- Voice input ---- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recog=null,finalText='';
+
+/* audio-reactive aura — optional, fails silently */
+let audioCtx=null,analyser=null,micStream=null,rafId=null,dataArr=null;
+async function ensureAnalyser(){
+  if(analyser)return true;
+  try{
+    micStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    const src=audioCtx.createMediaStreamSource(micStream);
+    analyser=audioCtx.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.82;
+    dataArr=new Uint8Array(analyser.frequencyBinCount);
+    src.connect(analyser);
+    return true;
+  }catch(e){return false;}
+}
+function startAura(){
+  if(!analyser)return;
+  if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});
+  const loop=()=>{
+    analyser.getByteFrequencyData(dataArr);
+    let sum=0;for(let i=0;i<dataArr.length;i++)sum+=dataArr[i];
+    const amp=Math.min(1,(sum/dataArr.length)/88);
+    document.documentElement.style.setProperty('--amp',amp.toFixed(3));
+    const bars=document.querySelectorAll('.wave span');
+    bars.forEach((b,i)=>{const h=10+Math.min(46,((dataArr[i*4]||0)/255)*52);b.style.height=h+'px';});
+    rafId=requestAnimationFrame(loop);
+  };
+  cancelAnimationFrame(rafId);loop();
+}
+function stopAura(){
+  cancelAnimationFrame(rafId);rafId=null;
+  document.documentElement.style.setProperty('--amp','0');
+  document.querySelectorAll('.wave span').forEach(b=>b.style.height='');
+}
+
+if(SR){
+  recog=new SR();recog.lang='en-US';recog.interimResults=true;recog.continuous=false;recog.maxAlternatives=1;
+  recog.onstart=()=>{setState('listening');setStatus('Listening…',true);startAura();};
+  recog.onresult=(e)=>{let interim='';finalText='';
+    for(const r of e.results){if(r.isFinal)finalText+=r[0].transcript;else interim+=r[0].transcript;}
+    setStatus((finalText||interim||'Listening…').slice(0,80),true);};
+  recog.onerror=(e)=>{stopAura();setState('idle');
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){setStatus('Mic blocked — type below');revealComposer();}
+    else setStatus('Tap to talk');};
+  recog.onend=()=>{stopAura();const t=finalText.trim();if(t)sendToSterling(t,true);else if(state==='listening'){setState('idle');setStatus('Tap to talk');}};
+}
+
+async function startListening(){
+  if(!recog){revealComposer();setStatus('Voice needs Chrome — type below');return;}
+  finalText='';
+  await ensureAnalyser();
+  try{recog.start();}catch(e){}
+}
+orb.addEventListener('click',()=>{
+  if(state==='speaking'){speechSynthesis.cancel();setState('idle');setStatus('Tap to talk');return;}
+  if(state==='listening'){try{recog.stop();}catch(e){}return;}
+  if(state==='thinking')return;
+  startListening();
+});
+
+/* ---- Typed input ---- */
+function revealComposer(){composer.classList.add('show');typeToggle.style.display='none';input.focus();}
+typeToggle.addEventListener('click',revealComposer);
+function sendTyped(){const t=input.value.trim();if(!t)return;input.value='';sendToSterling(t,false);}
+sendBtn.addEventListener('click',sendTyped);
+input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendTyped();}});
+
+/* ---- suggestion chips + smart follow-ups ---- */
+const chipsEl=document.getElementById('chips');
+const STARTERS=["How do I start a budget?","Pay off debt or invest first?","Explain index funds simply","How big should my emergency fund be?"];
+function renderChips(items){
+  if(!chipsEl)return;
+  chipsEl.innerHTML='';
+  (items||[]).forEach(it=>{
+    const b=document.createElement('button');
+    b.className='chip'+(it.type==='tool'?' tool':'');
+    b.textContent=it.text;
+    if(it.type==='tool'){
+      b.addEventListener('click',()=>{
+        const el=document.getElementById(it.target);
+        if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1600);}
+      });
+    }else{
+      b.addEventListener('click',()=>sendToSterling(it.text,true));
+    }
+    chipsEl.appendChild(b);
+  });
+}
+function toolChipsFor(text){
+  const t=(text||'').toLowerCase();const out=[];
+  if(/(invest|compound|saving|save|retire|401|ira|index fund|grow|portfolio|interest)/.test(t))out.push({type:'tool',text:'Open the growth visualizer',target:'tool-compound'});
+  if(/(debt|loan|credit card|pay ?off|apr|owe|minimum payment|balance)/.test(t))out.push({type:'tool',text:'Open the debt payoff tool',target:'tool-debt'});
+  return out;
+}
+async function generateFollowups(prefix){
+  try{
+    const res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:MODEL,max_tokens:160,
+        system:"You suggest what a curious learner might naturally ask next about their personal finances. Output ONLY a JSON array of exactly 3 short questions (max 9 words each), written in the user's first-person voice. No markdown, no preamble, nothing else.",
+        messages:[...history,{role:'user',content:'Give me 3 short follow-up questions I might ask next. Reply with ONLY a JSON array of strings.'}]})});
+    if(!res.ok)return;
+    const data=await res.json();
+    let txt=(data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('').replace(/```json|```/g,'').trim();
+    const arr=JSON.parse(txt);
+    if(Array.isArray(arr))renderChips((prefix||[]).concat(arr.slice(0,3).map(q=>({type:'q',text:String(q)}))));
+  }catch(e){}
+}
+function suggestFollowups(userText,reply){
+  const tools=toolChipsFor(userText+' '+reply);
+  renderChips(tools);          // show tool jump immediately
+  generateFollowups(tools);    // then append AI-generated questions
+}
+renderChips(STARTERS.map(s=>({type:'q',text:s})));
+
+/* ---- literacy calculators ---- */
+const fmt=n=>'$'+Math.round(n).toLocaleString();
+const el=id=>document.getElementById(id);
+
+const cStart=el('cStart'),cMonthly=el('cMonthly'),cRate=el('cRate'),cYears=el('cYears');
+function renderCompound(){
+  const p0=+cStart.value,pm=+cMonthly.value,rate=+cRate.value,years=+cYears.value;
+  el('cStartV').textContent=fmt(p0);el('cMonthlyV').textContent=fmt(pm);el('cRateV').textContent=rate+'%';el('cYearsV').textContent=years+' yrs';
+  const r=rate/100/12,n=years*12;let bal=p0,contrib=p0;const pts=[{bal,contrib}];
+  for(let m=1;m<=n;m++){bal=bal*(1+r)+pm;contrib+=pm;pts.push({bal,contrib});}
+  el('cFinal').textContent=fmt(bal);el('cContrib').textContent=fmt(contrib);el('cGrowth').textContent='+'+fmt(bal-contrib);el('cFinalLab').textContent='In '+years+' years';
+  const W=400,H=150,N=pts.length-1||1,maxY=bal||1;
+  const X=i=>(i/N*W).toFixed(1),Y=v=>(H-(v/maxY)*H).toFixed(1);
+  let line='M '+X(0)+','+Y(pts[0].bal),cl='M '+X(0)+','+Y(pts[0].contrib);
+  for(let i=1;i<pts.length;i++){line+=' L '+X(i)+','+Y(pts[i].bal);cl+=' L '+X(i)+','+Y(pts[i].contrib);}
+  el('cArea').setAttribute('d',line+' L '+W+','+H+' L 0,'+H+' Z');
+  el('cTotalLine').setAttribute('d',line);
+  el('cContribLine').setAttribute('d',cl);
+}
+[cStart,cMonthly,cRate,cYears].forEach(x=>x&&x.addEventListener('input',renderCompound));
+if(cStart)renderCompound();
+
+const dBal=el('dBal'),dApr=el('dApr'),dPay=el('dPay');
+function renderDebt(){
+  const bal=+dBal.value,apr=+dApr.value,pay=+dPay.value;
+  el('dBalV').textContent=fmt(bal);el('dAprV').textContent=apr+'%';el('dPayV').textContent=fmt(pay)+'/mo';
+  const r=apr/100/12,monthlyInt=bal*r;
+  if(pay<=monthlyInt+0.01){
+    el('dWarn').style.display='block';
+    el('dTime').textContent='—';el('dInt').textContent='—';el('dTotal').textContent='—';
+    el('dArea').setAttribute('d','');el('dLine').setAttribute('d','');return;
+  }
+  el('dWarn').style.display='none';
+  let b=bal,totalInt=0,months=0;const pts=[b];
+  while(b>0&&months<1200){const interest=b*r;totalInt+=interest;b=b+interest-pay;if(b<0)b=0;months++;pts.push(b);}
+  const yrs=Math.floor(months/12),mo=months%12;
+  el('dTime').textContent=(yrs>0?yrs+'y ':'')+mo+'m';
+  el('dInt').textContent=fmt(totalInt);el('dTotal').textContent=fmt(bal+totalInt);
+  const W=400,H=150,N=pts.length-1||1,maxY=bal||1;
+  const X=i=>(i/N*W).toFixed(1),Y=v=>(H-(v/maxY)*H).toFixed(1);
+  let line='M '+X(0)+','+Y(pts[0]);
+  for(let i=1;i<pts.length;i++)line+=' L '+X(i)+','+Y(pts[i]);
+  el('dArea').setAttribute('d',line+' L '+W+','+H+' L 0,'+H+' Z');
+  el('dLine').setAttribute('d',line);
+}
+[dBal,dApr,dPay].forEach(x=>x&&x.addEventListener('input',renderDebt));
+if(dBal)renderDebt();
+
+/* greeting */
+addMsg('assistant',"Hi — I'm Sterling, a financial advisor you can just talk to. Tap the orb and ask me anything: a budget you're building, debt you want gone, or something about money you've always wondered.");
+
+/* reveal on scroll */
+const io=new IntersectionObserver((es)=>{es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}});},{threshold:.12});
+document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+</script>
+</body>
+</html>
